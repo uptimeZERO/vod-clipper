@@ -1,3 +1,4 @@
+mod credentials;
 use serde_json::{json, Value};
 use std::{
     fs,
@@ -22,6 +23,8 @@ struct Session {
     speech: Option<std::process::ChildStdin>,
     running: bool,
     transcript: Option<PathBuf>,
+    speech_folder: Option<PathBuf>,
+    analysis: Option<PathBuf>,
 }
 type Shared = Mutex<Session>;
 
@@ -97,7 +100,10 @@ async fn load(state: State<'_, Shared>, file: PathBuf) -> Result<Value, String> 
         .await
         .map_err(|e| e.to_string())??;
     info["name"] = json!(file.file_name().unwrap_or_default().to_string_lossy());
-    state.lock().unwrap().source = Some(file);
+    let mut session = state.lock().unwrap();
+    session.source = Some(file);
+    session.transcript = None;
+    session.analysis = None;
     Ok(info)
 }
 
@@ -153,10 +159,16 @@ async fn export(state: State<'_, Shared>, ranges: Option<Value>) -> Result<Value
 }
 
 #[tauri::command]
-fn open(state: State<'_, Shared>, speech: Option<bool>) -> Result<(), String> {
+fn open(
+    state: State<'_, Shared>,
+    speech: Option<bool>,
+    analysis: Option<bool>,
+) -> Result<(), String> {
     let session = state.lock().unwrap();
-    let path = if speech == Some(true) {
-        &session.transcript
+    let path = if analysis == Some(true) {
+        &session.analysis
+    } else if speech == Some(true) {
+        &session.speech_folder
     } else {
         &session.output
     };
@@ -183,21 +195,147 @@ async fn transcribe(
     sample: bool,
     progress: tauri::ipc::Channel<Value>,
 ) -> Result<Value, String> {
+    run_job(
+        app,
+        json!({"stream":stream,"model":model,"cpu":cpu,"sample":sample}),
+        progress,
+    )
+    .await
+}
+
+#[tauri::command]
+async fn settings(prefs: Option<Value>) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || worker(json!({"action":"settings","prefs":prefs})))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn check_model(
+    provider: String,
+    model: String,
+    value: Option<String>,
+) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let key = match value {
+            Some(s) => Some(s),
+            None => credentials::resolve(&provider)?,
+        };
+        worker(json!({"action":"checkModel","provider":provider,"model":model,"key":key}))
+    })
+    .await
+    .map_err(|_| "Model lookup failed.".to_string())?
+}
+
+#[tauri::command]
+async fn transcript_file(app: tauri::AppHandle, action: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Shared>();
+        let dialog = rfd::FileDialog::new().add_filter("Transcript", &["json"]);
+        if action == "import" {
+            let Some(file) = dialog.pick_file() else {
+                return Ok(Value::Null);
+            };
+            let mut info = worker(json!({"action":"import","file":file}))?;
+            info["name"] = json!(file.file_name().unwrap_or_default().to_string_lossy());
+            let mut session = state.lock().unwrap();
+            session.transcript = Some(file);
+            session.analysis = None;
+            return Ok(info);
+        }
+        let (file, source) = {
+            let s = state.lock().unwrap();
+            (
+                s.transcript.clone().ok_or("Choose a transcript.")?,
+                s.source.clone(),
+            )
+        };
+        if action == "match" {
+            return worker(json!({"action":"match","file":file,"source":source}));
+        }
+        if action != "save" {
+            return Err("Invalid transcript operation".to_string());
+        }
+        if let Some(dest) = dialog.set_file_name("transcript.json").save_file() {
+            if dest.extension().and_then(|s| s.to_str()) != Some("json") {
+                return Err("Choose a .json filename.".into());
+            }
+            let bytes = fs::read(file).map_err(|e| e.to_string())?;
+            fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(dest)
+                .and_then(|mut f| f.write_all(&bytes))
+                .map_err(|e| format!("Choose a new filename. {e}"))?;
+            return Ok(json!(true));
+        }
+        Ok(Value::Null)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn highlights(
+    app: tauri::AppHandle,
+    prefs: Value,
+    approval: Option<String>,
+    progress: tauri::ipc::Channel<Value>,
+) -> Result<Value, String> {
+    if let Some(token) = approval {
+        return run_job(
+            app,
+            json!({"action":"analyse","prefs":prefs,"approval":token}),
+            progress,
+        )
+        .await;
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Shared>();
+        let (file, directory) = {
+            let s = state.lock().unwrap();
+            (
+                s.transcript.clone().ok_or("Choose a transcript.")?,
+                s.directory.clone().unwrap_or_else(|| root().join("jobs")),
+            )
+        };
+        worker(json!({"action":"estimate","prefs":prefs,"file":file,"directory":directory}))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+async fn run_job(
+    app: tauri::AppHandle,
+    mut request: Value,
+    progress: tauri::ipc::Channel<Value>,
+) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Shared>();
         let mut session = state.lock().unwrap();
         if session.running {
             return Err("A transcription is already running.".to_string());
         }
-        let source = session.source.as_ref().ok_or("Choose a recording.")?;
+        let analysis = request["action"] == "analyse";
+        request["file"] = if analysis {
+            json!(session.transcript.as_ref().ok_or("Choose a transcript.")?)
+        } else {
+            json!(session.source.as_ref().ok_or("Choose a recording.")?)
+        };
         let directory = session
             .directory
             .clone()
             .unwrap_or_else(|| root().join("jobs"));
-        let request = json!({
-            "file":source, "directory":directory, "stream":stream,
-            "model":model, "cpu":cpu, "sample":sample
-        });
+        request["directory"] = json!(directory);
+        if analysis {
+            let provider = request["prefs"]["provider"]
+                .as_str()
+                .ok_or("Choose a provider.")?;
+            if provider != "fake" {
+                let key = credentials::resolve(provider)?;
+                request["key"] = json!(key);
+            }
+        }
         let mut cmd = Command::new("node");
         #[cfg(windows)]
         {
@@ -237,7 +375,14 @@ async fn transcribe(
         session.speech = None;
         session.running = false;
         if let Ok(data) = &result {
-            session.transcript = data["out"].as_str().map(PathBuf::from);
+            let dir = data["out"].as_str().map(PathBuf::from);
+            if analysis {
+                session.analysis = dir
+            } else {
+                session.speech_folder = dir.clone();
+                session.transcript = dir.map(|d| d.join("transcript.json"));
+                session.analysis = None;
+            }
         }
         result
     })
@@ -259,7 +404,18 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            choose, load, folder, export, open, transcribe, cancel
+            choose,
+            load,
+            folder,
+            export,
+            open,
+            transcribe,
+            cancel,
+            settings,
+            check_model,
+            credentials::credential,
+            transcript_file,
+            highlights
         ])
         .run(tauri::generate_context!())
         .expect("Failed to start VOD Clipper");
@@ -276,7 +432,7 @@ fn desktop_worker_exports_full_and_ranked_timelines() {
         .status()
         .unwrap()
         .success());
-    let file = dir.join("Pav & café.mov");
+    let file = dir.join("Demo & café.mov");
     let info = worker(json!({"file":file})).unwrap();
     assert_eq!(info["durationMs"], 60000);
     let full = export_job(&file, &dir, None).unwrap();
@@ -284,7 +440,7 @@ fn desktop_worker_exports_full_and_ranked_timelines() {
         let path = Path::new(job["out"].as_str().unwrap());
         assert!(fs::read_to_string(path.join("selects.xml"))
             .unwrap()
-            .contains("Pav%20%26%20caf%C3%A9.mov"));
+            .contains("Demo%20%26%20caf%C3%A9.mov"));
         serde_json::from_slice(&fs::read(path.join("cuts.json")).unwrap()).unwrap()
     };
     assert_eq!(cuts(&full)[0]["sourceOut"], 1800);

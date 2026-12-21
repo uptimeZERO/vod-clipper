@@ -522,3 +522,88 @@ dd {
   accent-color: var(--mint);
   margin: 10px 0;
 }
+.analysis {
+  overflow-wrap: anywhere;
+}
+.analysis dialog {
+  color: inherit;
+  background: #1b1e24;
+  border: 1px solid var(--control);
+  inline-size: min(32rem, 92vw);
+  max-block-size: 90dvh;
+  padding: 1.4rem;
+  border-radius: 16px;
+}
+.analysis dialog::backdrop {
+  background: #06090dcc;
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+.analysis h3,
+.analysis dialog p,
+.review-results,
+.analysis .estimate {
+  margin-block-start: 1rem;
+}
+.analysis label {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  font-size: 0.875rem;
+  margin-top: 1rem;
+}
+.analysis label.toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 32px;
+  cursor: pointer;
+}
+.analysis :is(select, textarea, input) {
+  font: inherit;
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px;
+  color: inherit;
+  background: #12151a;
+  border: 1px solid var(--control);
+  border-radius: 7px;
+}
+.analysis textarea {
+  resize: vertical;
+  min-height: 7rem;
+  line-height: 1.5;
+}
+.analysis input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.analysis-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: 0 12px;
+}
+.analysis .actions .primary {
+  width: auto;
+  flex: 1;
+}
+.analysis .actions:empty {
+  display: none;
+}
+.review-results ol {
+  max-height: 48vh;
+  overflow: auto;
+  padding-inline-start: 1.6rem;
+}
+.review-results li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.review-results blockquote {
+  margin: 10px 0;
+  border-left: 2px solid var(--mint);
+  padding-left: 10px;
+  white-space: pre-wrap;
+}

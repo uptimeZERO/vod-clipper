@@ -79,7 +79,7 @@ test('real fixture to parsed xmeml and ranked lists, with full source and linked
   const dir = mkdtempSync(join(tmpdir(), 'vodclip-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   execFileSync(process.execPath, ['scripts/fixture.ts', dir])
-  const file = join(dir, 'Pav & café.mov')
+  const file = join(dir, 'Demo & café.mov')
   const hash = () => createHash('sha256').update(readFileSync(file)).digest('hex')
   const before = hash()
   // Sample the white bar and tone immediately before, on and after second 25.
@@ -124,8 +124,8 @@ test('real fixture to parsed xmeml and ranked lists, with full source and linked
   const video = seq.media.video.track.clipitem
   const media = video[0].file
   assert.equal(fileURLToPath(media.pathurl), file)
-  assert.match(media.pathurl, /Pav%20%26%20caf%C3%A9.mov/)
-  assert.equal(media.name, 'Pav & café.mov')
+  assert.match(media.pathurl, /Demo%20%26%20caf%C3%A9.mov/)
+  assert.equal(media.name, 'Demo & café.mov')
   assert.equal(media.duration, 1800)
   assert.equal(media.timecode.frame, 108000)
   assert.equal(media.media.audio.channelcount, 2)

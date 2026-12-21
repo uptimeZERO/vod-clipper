@@ -5,12 +5,12 @@ VOD Clipper creates an experimental Final Cut Pro 7 XML timeline for Resolve fro
 ## Windows desktop app
 
 1. Double-click **VOD Clipper.cmd** in the project folder. The launcher builds from source using Node.js 24, npm, Rust with Cargo, Visual Studio C++ build tools and the Windows SDK. It uses the installed Microsoft Edge WebView2 runtime. On a fresh checkout, allow a few minutes and internet access to download dependencies and compile the Rust host. Leave the launcher window open while using the app.
-2. Drop a VOD onto **Source recording** or click **Browse files**. To try the local fixture, use `jobs/demo/Pav & café.mov` if present.
+2. Drop a VOD onto **Source recording** or click **Browse files**. To try the local fixture, use `jobs/demo/Demo & café.mov` if present.
 3. Leave **Clip ranges** empty for one full-length editable clip, or choose **Add range** to enter your own start and end times. Use `HH:MM:SS.mmm` or `MM:SS`. **Load JSON** replaces the list with [existing ranges](examples/ranges.json) or a previous cuts.json. Replacing the recording retains the current list. Review it before export.
 4. Click **Export timeline**. Each export creates a fresh timestamped folder under `jobs` or the parent you choose with **Change**. The full timestamp scan may take a while on long recordings.
 5. Click **Open folder** and import `selects.xml` into Resolve. See the [verification checklist](#resolve-checklist).
 
-The React app is built by Vite and runs locally in Tauri 2. It uses the system WebView2 runtime without shipping a browser. Dropped files retain their original paths. No server, upload or media copy is required. The app and CLI share the Node.js exporter. This milestone does not find highlights automatically.
+The React app is built by Vite and runs locally in Tauri 2. It uses the system WebView2 runtime without shipping a browser. Dropped files retain their original paths. The app and CLI share the Node.js exporter. Timeline export and transcription work locally. Online highlight discovery is optional.
 
 For development, `npm.cmd start` builds and launches the desktop app. `npm.cmd run build` type-checks and builds the UI. `npm.cmd run test:desktop` builds the UI and tests the Tauri host's connection to the Node.js exporter with temporary media. Timeline export from PowerShell needs only Node.js and npm.
 
@@ -40,6 +40,38 @@ npm.cmd run vodclip -- transcript "jobs\transcript-<key>\transcript.json"
 
 Add `--cpu` to force CPU inference. Omit `--start-ms` to benchmark from the beginning. Press Ctrl+C to stop and repeat the same command to resume. The `transcript` command reads saved segments without needing the source or worker. For a timing diagnostic, `node scripts/check-sync.ts "D:\VODs\Friday.mp4" 1` compares three one-second samples against a continuous audio decode. Silence can make the comparison inconclusive.
 
+## Find highlights
+
+1. Select the original recording and transcribe it, or use **Load transcript** to open an existing transcript.json. To analyse without exporting you can skip selecting video. **Save transcript as…** copies the entire selected JSON to a new filename without invoking an AI provider. A benchmark transcript covers only the sampled interval.
+2. Under **Find highlights → Settings**, choose Gemini, OpenAI or Offline demo. Each provider remembers its model. **Offline demo** produces deterministic examples for testing, without evaluating the dialogue. The desktop stores provider keys separately in Windows Credential Manager through Rust keyring. **Check model access** explicitly requests model metadata using your key without sending dialogue. Save settings to persist changes. To change providers, save the current key first. To replace a key, enter a new one. To remove it, tick **Forget** and save.
+3. Choose what to clip and review the complete editable instruction. The technical output and ID rules are separate. Built-ins stay intact. Editing one prompts for a name on first use. For a saved instruction, **Save** updates it and **Save as new** keeps both versions. You can also rename, reset edits or delete a custom instruction.
+4. Default padding adds five seconds on each side. Delayed reactions start at the earlier of the setup and 20 seconds before the first spoken reaction. Override padding for a particular instruction or change the global defaults. Padding changes reuse successful responses.
+5. By default each request covers about 15 minutes with 60 seconds of overlap. Clear **Split transcript into windows** for one request containing all segment IDs, timestamps and text. Local metadata such as file paths and fingerprints is omitted. The app refuses a potentially oversized unsplit request. Very large windows in split mode can be subdivided at segment boundaries.
+6. **Review cost and requests** calculates a local USD estimate. Check the selected provider, instructions, number of new requests and reserved cost. **Confirm paid analysis** sends the dialogue from the selected track, including other people's speech, and the selected instructions to the provider. No recording or extracted audio is uploaded. Cancel stops further work. A request already sent can still be billed.
+7. Review the ranked quotes, reasons and ranges. Scores indicate priority, not probability. **Use suggested ranges** checks the selected recording against the transcript fingerprint. It asks before replacing existing ranges. You can still edit the ranges, remove entries and extend clips in Resolve. For transcripts without a matching fingerprint, review ranges.json manually before importing it via **Load JSON**.
+
+### Costs, recovery and privacy
+
+The optional limit is per confirmed run. The local guard refuses a run whose reserved cost exceeds the limit and rechecks before each request. It estimates input from the UTF-8 request size and reserves one token per byte plus 2,048 tokens of overhead. Estimates assume 1,024 output tokens and each request caps output at 4,096 tokens. The limit guards application requests at the configured rates. It cannot guarantee the provider's final invoice. Check current account pricing, taxes, tier and provider budget controls before use.
+
+Model rates in `src/preferences.ts` use standard text pricing from [Gemini](https://ai.google.dev/gemini-api/docs/pricing), [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) and [GPT-5.4](https://developers.openai.com/api/docs/models/gpt-5.4). GPT-5.4 uses higher rates beyond 272,000 input tokens. Availability depends on your project. A model lookup does not verify generation access.
+
+Requests run serially. If a request fails, the app keeps suggestions from completed windows and skips further uncached requests. HTTP 503 means the provider was unavailable. Wait a little, then select **Review cost and requests** to check how many windows still need processing before confirming again. No automatic paid retries occur. Successful windows are cached by provider, model, instructions and transcript content. Missing usage on a failed response can make recorded costs incomplete. Check the provider dashboard for actual charges.
+
+The selected output parent contains an `analysis-…` folder with the latest candidates.json, ranges.json and run.json, per-run history and cached windows. These can contain private speech. Preferences and custom instructions are in the Git-ignored `.local/analysis.json`. API keys are excluded. Keep secrets out of instructions. The desktop falls back to GEMINI_API_KEY or OPENAI_API_KEY if no saved key exists. Removing a saved key does not unset environment variables.
+
+### PowerShell analysis
+
+The CLI reads the same preferences and takes credentials from environment variables only. Set the corresponding variable through your shell's secret management. Never put a key in a command argument or JSON file.
+
+```powershell
+npm.cmd run vodclip -- analyse "D:\Clips\Friday\transcript.json" --offline
+npm.cmd run vodclip -- analyse "D:\Clips\Friday\transcript.json" --dry-run
+npm.cmd run vodclip -- analyse "D:\Clips\Friday\transcript.json" --confirm <approval-from-preview>
+```
+
+Replace the placeholder with the approval value printed by the dry run. Include the same options on both commands. Use `--full` to disable splitting, `--out` to change output parent and `--config` to load another preferences file. Changed inputs or newly cached windows require a fresh preview. Re-running with the same confirmed options can be chargeable if a previous request failed.
+
 ## Development checks
 
 Run `npm.cmd ci` after cloning. The npm prepare script installs Husky's local Git hooks. On every commit, Husky checks the whole working tree with Oxlint and Oxfmt, then runs TypeScript checks, Node tests, a Vite build and the Rust desktop integration test. This requires the desktop build tools listed above. Unstaged changes can affect the result. The hook leaves your source files and staging area untouched.
@@ -60,8 +92,8 @@ Use Node.js 24 with npm in PowerShell from the repository root. The npm dependen
 npm.cmd ci
 npm.cmd test
 npm.cmd run fixture
-npm.cmd run vodclip -- inspect "jobs/demo/Pav & café.mov"
-npm.cmd run vodclip -- export "jobs/demo/Pav & café.mov" examples/ranges.json jobs/demo/selects
+npm.cmd run vodclip -- inspect "jobs/demo/Demo & café.mov"
+npm.cmd run vodclip -- export "jobs/demo/Demo & café.mov" examples/ranges.json jobs/demo/selects
 ```
 
 If the demo MOV already exists, skip fixture generation. To generate another, use `npm.cmd run fixture -- jobs/demo2`. Export requires a new output directory with an existing parent. Use a different destination on each run. The absolute file URL is specific to the source location at export time.

@@ -1,0 +1,32 @@
+{
+  "name": "vod-clipper",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "tsc --noEmit && tsc -p ui",
+    "build": "npm run check && vite build",
+    "start": "npm run build && cargo run --locked --manifest-path src-tauri/Cargo.toml",
+    "test:desktop": "npm run build && cargo test --locked --manifest-path src-tauri/Cargo.toml",
+    "test": "npm run check && node --test test/*.test.ts",
+    "vodclip": "node src/cli.ts",
+    "fixture": "node scripts/fixture.ts"
+  },
+  "devDependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@ffprobe-installer/ffprobe": "^2.1.2",
+    "@tauri-apps/api": "^2.13.0",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "fast-xml-parser": "^5.12.1",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.5"
+  }
+}

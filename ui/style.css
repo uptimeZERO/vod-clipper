@@ -1,0 +1,67 @@
+:root{color-scheme:dark;font:14px "Segoe UI",sans-serif;color:#f3f5fa;background:#111317;--mint:#73e4c1;--muted:#a8afbd;--border:#30343d}
+*{box-sizing:border-box}
+body,fieldset,h1,h2,h3,p{margin:0;padding:0;border:0}
+header,.brand,small,button,h2,h3,.line,.path,.status{display:flex;align-items:center;gap:9px}
+header,.line{justify-content:space-between}
+header{height:62px;padding:0 5%;border-bottom:1px solid var(--border);background:#16181d}
+.brand{font-weight:650;font-size:17px;letter-spacing:-.45px}
+.brand span,.icon{display:grid;place-items:center;border-radius:9px;background:var(--mint);color:#132421;width:31px;height:31px}
+small,.hint,.labels,.path,.status{font-size:12px;color:var(--muted)}
+main{width:90%;max-width:1060px;margin:32px auto 50px}
+h1{font-size:30px;letter-spacing:-1px;font-weight:620;margin-bottom:5px}
+h2{font-size:16px;letter-spacing:-.25px;font-weight:600}
+h3{font-size:13px;font-weight:600}
+p{color:var(--muted);line-height:1.55}
+.workspace{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(290px,1fr);gap:20px;margin-top:25px}
+.left,aside,fieldset{min-width:0}
+aside{position:sticky;top:18px;align-self:start}
+section{background:#1b1e24;border:1px solid var(--border);padding:22px;border-radius:16px;box-shadow:0 4px 14px #0001}
+section+section{margin-top:18px}
+button,input{font:inherit;color:inherit}
+button{border:0;cursor:pointer;justify-content:center;background:none;border-radius:8px;font-size:13px;font-weight:600;padding:0}
+button:disabled{cursor:default;opacity:.45}
+button:focus-visible,input:focus{outline:2px solid var(--mint);outline-offset:2px}
+button svg,h2 svg,h3 svg,.path svg,.status svg{width:17px;height:17px;flex:none}
+.drop{width:100%;height:204px;flex-direction:column;border:1px dashed #4b625f;background:radial-gradient(ellipse at top,#21363255,transparent 75%),#161a1e;margin-top:18px;border-radius:12px;gap:5px;font-weight:400;color:var(--muted);padding:12px}
+.drop>*{pointer-events:none}
+.drop:hover,.drop.over{border-color:var(--mint);background-color:#1c2e2b}
+.icon{background:#263d38;color:var(--mint);width:44px;height:44px;border-radius:14px;margin-bottom:7px}
+.icon svg{width:23px;height:23px}
+strong{font-size:16px;font-weight:600;color:#f7f9fb;max-width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+b,.link,.success h3{color:var(--mint);font-weight:600}
+b{margin-top:11px}
+.link:hover,b:hover{text-decoration:underline}
+.empty{margin:16px 0;font-size:13px;max-width:430px}
+.secondary{border:1px solid #414651;background:#252931;padding:9px 14px}
+.secondary:hover,.remove:hover{background:#343944}
+.row{display:grid;grid-template-columns:1fr 1.4fr 1.4fr 26px;gap:8px;margin:8px 0}
+.labels{margin-top:18px}
+input{background:#12151a;border:1px solid #383e48;border-radius:6px;min-width:0;padding:9px;font:13px Consolas,monospace}
+.remove{color:var(--muted)}
+.remove:hover{color:#ffaaa4}
+.tracks{padding:15px 12px;background:#13161b;border-radius:9px;margin-top:20px}
+.tracks div{display:flex;align-items:center;gap:10px;font:11px Consolas,monospace;color:#88909e}
+.tracks div+div{margin-top:5px}
+.tracks span{flex:1;display:flex;gap:2px;overflow:hidden}
+i{flex:1;height:18px;border-radius:3px;background:#31353f}
+.active{background:#8e9ef4}
+.tracks div+div .active{background:#55bfa3}
+dl{display:grid;grid-template-columns:auto auto;gap:11px;font-size:13px;margin:18px 0;padding-bottom:20px;border-bottom:1px solid var(--border)}
+dt{color:var(--muted)}
+dd{text-align:right;margin:0;font-variant-numeric:tabular-nums}
+.path{margin:10px 0 22px}
+.path span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;unicode-bidi:plaintext}
+.primary{background:var(--mint);color:#102620;width:100%;padding:13px;font-size:14px}
+.primary:hover:enabled{background:#98f5da}
+.hint{margin:12px 0 0}
+.left .hint{margin-bottom:14px}
+.warning,.success,.status{margin-top:14px;padding:11px;border-radius:8px;background:#282d36;font-size:13px;overflow-wrap:anywhere}
+.warning{color:#ffb4a4;background:#382725}
+.warning button{float:right}
+.success{background:#20332f}
+.success p{margin:8px 0;color:#cadbd7}
+.location{font-size:11px}
+.status svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:910px){main{width:95%}.workspace{gap:12px}section{padding:16px}input{padding:7px;font-size:12px}}
+@media(max-width:740px){.workspace{grid-template-columns:1fr}}

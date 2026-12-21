@@ -1,0 +1,14 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+jobs/
+*.mp4
+*.mov
+*.mkv
+*.wav
+.env*
+
+PROGRESS.md
+
+VOD-Clipper-Plan.md

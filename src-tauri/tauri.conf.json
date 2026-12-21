@@ -1,0 +1,19 @@
+{
+  "productName": "VOD Clipper",
+  "version": "0.1.0",
+  "identifier": "local.uptime.vodclipper",
+  "build": { "frontendDist": "../dist" },
+  "app": {
+    "windows": [{
+      "title": "VOD Clipper", "width": 1100, "height": 800,
+      "minWidth": 760, "minHeight": 600, "dragDropEnabled": true
+    }],
+    "security": {
+      "capabilities": [{
+        "identifier": "main-window", "windows": ["main"],
+        "permissions": ["core:event:allow-listen","core:event:allow-unlisten"]
+      }]
+    }
+  },
+  "bundle": { "active": false, "windows": { "webviewInstallMode": { "type": "skip" } } }
+}

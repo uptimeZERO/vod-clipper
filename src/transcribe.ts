@@ -27,7 +27,7 @@ type Decoder = (data: Buffer) => Promise<Segment[]>
 const windowMs = 120000
 const overlap = 3000
 
-function atomic(file: string, value: unknown) {
+export function atomic(file: string, value: unknown) {
   const temp = file + '.' + randomUUID() + '.part'
   try {
     writeFileSync(temp, JSON.stringify(value, null, 2), { flag: 'wx' })

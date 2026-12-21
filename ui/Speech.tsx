@@ -28,7 +28,9 @@ type Result = Pick<Status, 'device' | 'elapsedMs' | 'warnings' | 'totalMs'> & {
 export function Speech({
   tracks,
   task,
+  onReady,
 }: {
+  onReady: (count: number, sample: boolean) => void
   tracks: Track[]
   task: (label: string, action: () => Promise<void>) => Promise<void>
 }) {
@@ -61,15 +63,15 @@ export function Speech({
       setSeconds(0)
       setStarted(Date.now())
       try {
-        setResult(
-          await invoke<Result>('transcribe', {
-            stream: Number(stream),
-            model,
-            cpu,
-            sample,
-            progress,
-          }),
-        )
+        const data = await invoke<Result>('transcribe', {
+          stream: Number(stream),
+          model,
+          cpu,
+          sample,
+          progress,
+        })
+        setResult(data)
+        onReady(data.segments.length, sample)
       } finally {
         setStarted(0)
         setStatus(undefined)

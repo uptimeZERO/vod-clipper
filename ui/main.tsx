@@ -20,6 +20,7 @@ import {
 import { clock, importRows, checkRanges, type Row } from './ranges.ts'
 import './style.css'
 import { Speech, type Track } from './Speech.tsx'
+import { Analysis, type Transcript } from './Analysis.tsx'
 
 type Video = {
   tracks: Track[]
@@ -36,6 +37,7 @@ type Result = { out: string; count: number }
 function App() {
   const [video, setVideo] = useState<Video>()
   const [selection, setSelection] = useState(0)
+  const [transcript, setTranscript] = useState<Transcript>()
   const [rows, setRows] = useState<Row[]>([])
   const [folder, setFolder] = useState('')
   const [result, setResult] = useState<Result>()
@@ -104,6 +106,7 @@ function App() {
         const next = await invoke<Video | string>('load', { file })
         if (typeof next === 'string') return edit(importRows(next))
         setVideo(next)
+        setTranscript(undefined)
         setSelection((i) => i + 1)
         setResult(undefined)
       },
@@ -176,8 +179,23 @@ function App() {
                 ))}
               </section>
               {video && video.tracks.length > 0 && (
-                <Speech key={selection} tracks={video.tracks} task={task} />
+                <Speech
+                  key={selection}
+                  tracks={video.tracks}
+                  task={task}
+                  onReady={(count, sample) =>
+                    setTranscript({ count, name: sample ? 'One-minute sample' : video.name })
+                  }
+                />
               )}
+              <Analysis
+                transcript={transcript}
+                setTranscript={setTranscript}
+                task={task}
+                hasVideo={!!video}
+                hasRanges={!!rows.length}
+                apply={edit}
+              />
               <section>
                 <div className="line">
                   <h2>Clip ranges</h2>

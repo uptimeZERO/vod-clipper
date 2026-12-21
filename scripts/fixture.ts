@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 
 const dir = resolve(process.argv[2] ?? 'jobs/demo')
 mkdirSync(dir, { recursive: true })
-const output = resolve(dir, 'Pav & café.mov')
+const output = resolve(dir, 'Demo & café.mov')
 const font = process.platform === 'win32' ? "fontfile='C\\:/Windows/Fonts/arial.ttf'" : 'font=Sans'
 const video = [
   'testsrc2=size=1280x720:rate=30:duration=60',

@@ -1,7 +1,7 @@
 {
   "productName": "VOD Clipper",
   "version": "0.1.0",
-  "identifier": "local.uptime.vodclipper",
+  "identifier": "local.vodclipper.desktop",
   "build": { "frontendDist": "../dist" },
   "app": {
     "windows": [

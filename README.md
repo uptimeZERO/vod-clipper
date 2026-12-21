@@ -14,6 +14,18 @@ The React app is built by Vite and runs locally in Tauri 2. It uses the system W
 
 For development, `npm.cmd start` builds and launches the desktop app. `npm.cmd run build` type-checks and builds the UI. `npm.cmd run test:desktop` builds the UI and tests the Tauri host's connection to the Node.js exporter with temporary media. The PowerShell CLI below needs only Node.js and npm.
 
+## Development checks
+
+Run `npm.cmd ci` after cloning. The npm prepare script installs Husky's local Git hooks. On every commit, Husky checks the whole working tree with Oxlint and Oxfmt, then runs TypeScript checks, Node tests, a Vite build and the Rust desktop integration test. This requires the desktop build tools listed above. Unstaged changes can affect the result. The hook leaves your source files and staging area untouched.
+
+| Command                       | Purpose                                   |
+| ----------------------------- | ----------------------------------------- |
+| `npm.cmd run lint`            | Run Oxlint and fail on warnings or errors |
+| `npm.cmd run format`          | Apply Oxfmt to project files              |
+| `npm.cmd run format:check`    | Check formatting without rewriting files  |
+| `npm.cmd run precommit:check` | Run all checks without committing         |
+| `npm.cmd run prepare`         | Reinstall the hook if needed              |
+
 ## Windows demo with PowerShell
 
 Use Node.js 24 with npm in PowerShell from the repository root. The npm dependencies include FFmpeg and FFprobe. The fixture uses Windows Arial. After installation, processing and tests run locally.
@@ -41,11 +53,11 @@ Export scans video packet timestamps across the recording. Allow time for the fu
 
 Audio that starts within one frame of the picture stays linked to the original file. A warning reports any difference. Check sync near the beginning, middle and end in Resolve. No audio is shifted or rendered. Unknown starts, larger start or end differences, timestamp gaps and rate inconsistencies stop export. See `timing` in source.json for the video origin and per-stream audio offsets in seconds.
 
-| Output | How to use it |
-| --- | --- |
-| source.json | Check raw streams, offsets, dimensions, duration, rational rate and timecode. Missing source timecode defaults to zero. |
+| Output                 | How to use it                                                                                                                                                                                                          |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| source.json            | Check raw streams, offsets, dimensions, duration, rational rate and timecode. Missing source timecode defaults to zero.                                                                                                |
 | cuts.csv and cuts.json | Review by rank. startMs and endMs are the request. sourceIn and sourceOut are actual frames rounded outward and clamped. start and end are record frames. Both ends are exclusive. recordTime is non-drop HH:MM:SS:FF. |
-| selects.xml | Import the entire shortlist in chronological order. Overlapping selections retain repeated footage. |
+| selects.xml            | Import the entire shortlist in chronological order. Overlapping selections retain repeated footage.                                                                                                                    |
 
 ## Resolve checklist
 

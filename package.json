@@ -6,6 +6,8 @@
     "node": ">=24"
   },
   "scripts": {
+    "setup:cpu": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/setup-native.ps1 -CpuOnly && scripts\\build-worker.cmd cpu",
+    "setup:speech": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/setup-native.ps1 && scripts\\build-worker.cmd cpu && scripts\\build-worker.cmd cuda",
     "prepare": "husky",
     "lint": "oxlint --deny-warnings .",
     "format": "oxfmt --write .",

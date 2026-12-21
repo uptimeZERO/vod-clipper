@@ -1,6 +1,25 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { clock, importRows, ranges } from '../ui/ranges.ts'
+import { clock, importRows, ranges, checkRanges } from '../ui/ranges.ts'
+
+test('range validation points to each invalid control and prevents partial export', () => {
+  const row = { id: 'c001', start: '00:01', end: '00:02' }
+  const { cuts, issues } = checkRanges(
+    [row, { ...row, start: '00:04', end: '00:03' }, { ...row, id: 'b', end: '00:61' }],
+    3000,
+  )
+  assert.deepEqual(cuts, [])
+  assert.deepEqual(
+    issues.map(({ row, field }) => [row, field]),
+    [
+      [1, 'id'],
+      [1, 'start'],
+      [1, 'end'],
+      [2, 'end'],
+    ],
+  )
+  assert.deepEqual(checkRanges([row], 3000).issues, [])
+})
 
 test('desktop timestamps preserve milliseconds, priority and long durations', () => {
   const data = [

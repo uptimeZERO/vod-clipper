@@ -16,7 +16,7 @@ Transcription and timeline export work locally without an API key. Optional onli
 
 [Set up the Windows app](#windows-setup) once. Then try a short clip you already know.
 
-1. Double-click **VOD Clipper.cmd** and leave the launcher window open.
+1. Open **VOD Clipper** from Start. If running from source, double-click **VOD Clipper.cmd** and leave the launcher window open.
 2. Drag your video onto **Source recording** or click **Browse files**.
 3. Click **Add range**. For a recording over a minute long, try `00:30` to `01:00`.
 4. Click **Export timeline**, then **Open folder**.
@@ -34,6 +34,14 @@ You should see a 30-second clip. Try dragging its left edge back a few seconds t
 
 ## Windows setup
 
+### Install from a release
+
+When a [Windows release](../../releases) is available, download **one** setup file from its Assets section. Choose **cpu-setup.exe** for the smaller download or **nvidia-setup.exe** for NVIDIA acceleration with CPU fallback. Run the installer and open **VOD Clipper** from Start.
+
+Keep an internet connection for first use. The app downloads the media tools and your chosen speech model as needed. Installed settings, models and default jobs live under `%LOCALAPPDATA%\VOD Clipper Data`. You can skip the source setup below.
+
+### Run from source
+
 The launcher builds the app on your PC. Before the first launch, install the following tools.
 
 - Node.js 24 with npm
@@ -43,7 +51,7 @@ The launcher builds the app on your PC. Before the first launch, install the fol
 
 Open the project folder and double-click **VOD Clipper.cmd**. The first launch needs internet access and may take a few minutes to download dependencies and build the app.
 
-### Optional transcription setup
+### Optional transcription setup for source builds
 
 Double-click **Setup transcription.cmd** once. Choose **NVIDIA CUDA** for a compatible NVIDIA graphics card or **CPU only** for other computers. The NVIDIA option includes a CPU fallback.
 
@@ -213,6 +221,8 @@ FFmpeg pipes temporary 16 kHz mono PCM through memory. No speech WAV goes into t
 The NVIDIA option queries `nvidia-smi` for the compute capabilities of installed cards, then checks those targets against the bundled compiler. Multiple matching cards share one build target. If detection fails or the compiler does not recognise a target, setup uses whisper.cpp's broader compatibility build, which can take longer. Rerun setup after changing GPUs. For a manual build you can set `$env:CMAKE_CUDA_ARCHITECTURES = '75;86;89'` in PowerShell before running `npm.cmd run setup:speech`. Use numeric targets supported by the local compiler. Acceleration still requires a compatible NVIDIA driver and enough available GPU memory. The CPU worker remains available when CUDA cannot run.
 
 ## Development checks
+
+See [Releasing VOD Clipper](RELEASING.md) for installer builds and GitHub drafts.
 
 For development, `npm.cmd start` builds and launches the desktop app. `npm.cmd run build` type-checks and builds the UI. `npm.cmd run test:desktop` builds the UI and tests the Tauri host's connection to the Node.js exporter with temporary media. Timeline export from PowerShell needs only Node.js and npm.
 

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 export const root = fileURLToPath(new URL('../', import.meta.url))
+export const dataDir = process.env.VOD_CLIPPER_DATA || root
 export const models = {
   'tiny.en': '921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f',
   'base.en': 'a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002',
@@ -14,7 +15,7 @@ export const models = {
 export type Model = keyof typeof models
 export function modelPath(name: Model) {
   if (!Object.hasOwn(models, name)) throw Error('Unknown model')
-  return join(root, '.local', 'models', 'ggml-' + name + '.bin')
+  return join(dataDir, '.local', 'models', 'ggml-' + name + '.bin')
 }
 export async function digest(file: string, signal?: AbortSignal) {
   const hash = createHash('sha256')
@@ -25,7 +26,7 @@ export async function digest(file: string, signal?: AbortSignal) {
 export async function ensureModel(name: Model, signal: AbortSignal) {
   const dest = modelPath(name)
   if (existsSync(dest) && (await digest(dest, signal)) === models[name]) return dest
-  mkdirSync(join(root, '.local', 'models'), { recursive: true })
+  mkdirSync(join(dataDir, '.local', 'models'), { recursive: true })
   const temp = dest + '.' + randomUUID() + '.part'
   try {
     await promisify(execFile)(

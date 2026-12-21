@@ -1,4 +1,4 @@
-import ffmpeg from '@ffmpeg-installer/ffmpeg'
+import { mediaTool } from './media.ts'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { inspect } from './probe.ts'
@@ -54,7 +54,7 @@ export async function pcm(
   const seek = Math.max(0, start - source.containerStart - 2)
   const samples = (endMs - startMs) * 16
   const { stdout } = await promisify(execFile)(
-    ffmpeg.path,
+    mediaTool('ffmpeg'),
     [
       '-nostdin',
       '-v',

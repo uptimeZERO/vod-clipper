@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
-import ffprobe from '@ffprobe-installer/ffprobe'
+import { mediaTool } from './media.ts'
 import { rate, timecodeFrames } from './timing.ts'
 
 type Stream = {
@@ -26,7 +26,7 @@ type Stream = {
 }
 
 function read(path: string, ...args: string[]) {
-  return execFileSync(ffprobe.path, ['-v', 'error', ...args, path], {
+  return execFileSync(mediaTool('ffprobe'), ['-v', 'error', ...args, path], {
     encoding: 'utf8',
     maxBuffer: 128 * 1024 * 1024,
     windowsHide: true,

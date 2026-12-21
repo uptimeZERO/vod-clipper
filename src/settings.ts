@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
-import { root } from './models.ts'
+import { dataDir } from './models.ts'
 import { atomic } from './transcribe.ts'
 import { defaults, preferences, type Preferences } from './preferences.ts'
 
-const config = join(root, '.local', 'analysis.json')
+const config = join(dataDir, '.local', 'analysis.json')
 export function readSettings(path = config) {
   if (!existsSync(path) && path === config) return defaults()
   return preferences(JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, '')))

@@ -1,3 +1,4 @@
+#![cfg_attr(all(windows, feature = "installed"), windows_subsystem = "windows")]
 mod credentials;
 use serde_json::{json, Value};
 use std::{
@@ -28,19 +29,47 @@ struct Session {
 }
 type Shared = Mutex<Session>;
 
+#[cfg(not(feature = "installed"))]
 fn root() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap()
 }
 
-fn worker(request: Value) -> Result<Value, String> {
+#[cfg(feature = "installed")]
+fn root() -> &'static Path {
+    static ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    ROOT.get_or_init(|| {
+        std::env::current_exe()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("runtime")
+    })
+}
+
+fn data_dir() -> PathBuf {
+    #[cfg(feature = "installed")]
+    return PathBuf::from(std::env::var_os("LOCALAPPDATA").expect("Local AppData"))
+        .join("VOD Clipper Data");
+    #[cfg(not(feature = "installed"))]
+    root().to_owned()
+}
+
+fn node() -> Command {
+    #[cfg(feature = "installed")]
+    let mut cmd = Command::new(root().join("node.exe"));
+    #[cfg(not(feature = "installed"))]
     let mut cmd = Command::new("node");
+    cmd.current_dir(root()).env("VOD_CLIPPER_DATA", data_dir());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x08000000);
     }
-    let mut child = cmd
-        .current_dir(root())
+    cmd
+}
+
+fn worker(request: Value) -> Result<Value, String> {
+    let mut child = node()
         .arg("src/desktop.ts")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -122,7 +151,7 @@ async fn folder(state: State<'_, Shared>, choose: bool) -> Result<PathBuf, Strin
         .unwrap()
         .directory
         .clone()
-        .unwrap_or_else(|| root().join("jobs")))
+        .unwrap_or_else(|| data_dir().join("jobs")))
 }
 
 fn export_job(source: &Path, parent: &Path, ranges: Option<Value>) -> Result<Value, String> {
@@ -148,7 +177,7 @@ async fn export(state: State<'_, Shared>, ranges: Option<Value>) -> Result<Value
         .clone()
         .ok_or("Select a recording first.")?;
     let dir = folder(state.clone(), false).await?;
-    if dir == root().join("jobs") {
+    if dir == data_dir().join("jobs") {
         fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     }
     let result = tauri::async_runtime::spawn_blocking(move || export_job(&file, &dir, ranges))
@@ -296,7 +325,9 @@ async fn highlights(
             let s = state.lock().unwrap();
             (
                 s.transcript.clone().ok_or("Choose a transcript.")?,
-                s.directory.clone().unwrap_or_else(|| root().join("jobs")),
+                s.directory
+                    .clone()
+                    .unwrap_or_else(|| data_dir().join("jobs")),
             )
         };
         worker(json!({"action":"estimate","prefs":prefs,"file":file,"directory":directory}))
@@ -325,7 +356,7 @@ async fn run_job(
         let directory = session
             .directory
             .clone()
-            .unwrap_or_else(|| root().join("jobs"));
+            .unwrap_or_else(|| data_dir().join("jobs"));
         request["directory"] = json!(directory);
         if analysis {
             let provider = request["prefs"]["provider"]
@@ -336,14 +367,7 @@ async fn run_job(
                 request["key"] = json!(key);
             }
         }
-        let mut cmd = Command::new("node");
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x08000000);
-        }
-        let mut child = cmd
-            .current_dir(root())
+        let mut child = node()
             .arg("src/speech.ts")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

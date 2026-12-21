@@ -19,12 +19,15 @@
     "test:desktop": "vite build && cargo test --locked --manifest-path src-tauri/Cargo.toml",
     "test": "npm run check && node --test test/*.test.ts",
     "vodclip": "node src/cli.ts",
-    "fixture": "node scripts/fixture.ts"
+    "fixture": "node scripts/fixture.ts",
+    "installer": "npm run build && powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/installer.ps1",
+    "installer:nvidia": "npm run build && powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/installer.ps1 -Cuda"
   },
   "devDependencies": {
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "@ffprobe-installer/ffprobe": "^2.1.2",
     "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

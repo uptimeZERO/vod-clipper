@@ -12,7 +12,33 @@ VOD Clipper creates an experimental Final Cut Pro 7 XML timeline for Resolve fro
 
 The React app is built by Vite and runs locally in Tauri 2. It uses the system WebView2 runtime without shipping a browser. Dropped files retain their original paths. No server, upload or media copy is required. The app and CLI share the Node.js exporter. This milestone does not find highlights automatically.
 
-For development, `npm.cmd start` builds and launches the desktop app. `npm.cmd run build` type-checks and builds the UI. `npm.cmd run test:desktop` builds the UI and tests the Tauri host's connection to the Node.js exporter with temporary media. The PowerShell CLI below needs only Node.js and npm.
+For development, `npm.cmd start` builds and launches the desktop app. `npm.cmd run build` type-checks and builds the UI. `npm.cmd run test:desktop` builds the UI and tests the Tauri host's connection to the Node.js exporter with temporary media. Timeline export from PowerShell needs only Node.js and npm.
+
+## Local transcription
+
+On a fresh checkout, double-click **Setup transcription.cmd** once and choose NVIDIA CUDA with CPU fallback or CPU only. This project uses Rust with whisper-rs and whisper.cpp. It requires the desktop build tools above and Windows curl and tar. Setup downloads checksum-pinned CMake, Ninja, libclang and, for GPU builds, CUDA 12.8 components under `.local`. Allow several minutes for the first compile. No Python or system-wide CUDA installation is required.
+
+The NVIDIA option queries `nvidia-smi` for the compute capabilities of installed cards, then checks those targets against the bundled compiler. Multiple matching cards share one build target. If detection fails or the compiler does not recognise a target, setup uses whisper.cpp's broader compatibility build, which can take longer. Rerun setup after changing GPUs. For a manual build you can set `$env:CMAKE_CUDA_ARCHITECTURES = '75;86;89'` in PowerShell before running `npm.cmd run setup:speech`. Use numeric targets supported by the local compiler. Acceleration still requires a compatible NVIDIA driver and enough available GPU memory. The CPU worker remains available when CUDA cannot run.
+
+1. Drop a recording and select the commentary stream by its index and label. A single mixed track is selected automatically. The displayed offset is relative to the first picture.
+2. Start with **Base** and **Test 1 minute**. The first use of each English model downloads it from [Hugging Face](https://huggingface.co/ggerganov/whisper.cpp) and verifies its SHA-256 hash. Tiny, Base, Small and Medium are available. Recordings and transcripts stay local. Once the model is cached, processing works offline.
+3. Choose **Transcribe or resume**. Check the device, elapsed time and completed audio. A warning appears if the CUDA worker falls back to CPU. Use **Cancel** to interrupt a job. Use the same output parent, recording, audio stream, model and CPU setting to resume. Each new run reads the entire file to verify its fingerprint.
+4. **Review transcript** shows the model's original text and video-relative times. **Open transcript folder** reveals `transcript.json` and the checkpoints. Protect these files like the original recording. Speech recognition can omit repetitions, invent words or misplace a boundary. Check important quotes against the footage.
+
+FFmpeg pipes temporary 16 kHz mono PCM through memory. No speech WAV goes into the timeline. Windows of two minutes have up to three seconds of extra audio on either side. Segment midpoints assign them to a window and matching overlapping lines are deduplicated across boundaries. A cancellation loses at most the unfinished window of inference. Each completed window and the final transcript are written atomically. The recording hash, stream and transcription settings determine the cache folder. Benchmarks use separate folders. Changes to clip ranges do not affect transcription.
+
+### PowerShell transcription
+
+Use `npm.cmd run setup:speech` or `npm.cmd run setup:cpu` for the one-time setup. From the project folder, replace the example stream index with the one reported by `tracks`.
+
+```powershell
+npm.cmd run vodclip -- tracks "D:\VODs\Friday.mp4"
+npm.cmd run vodclip -- benchmark "D:\VODs\Friday.mp4" --audio-stream 1 --model base.en --start-ms 1200000
+npm.cmd run vodclip -- transcribe "D:\VODs\Friday.mp4" --audio-stream 1 --model base.en --out jobs
+npm.cmd run vodclip -- transcript "jobs\transcript-<key>\transcript.json"
+```
+
+Add `--cpu` to force CPU inference. Omit `--start-ms` to benchmark from the beginning. Press Ctrl+C to stop and repeat the same command to resume. The `transcript` command reads saved segments without needing the source or worker. For a timing diagnostic, `node scripts/check-sync.ts "D:\VODs\Friday.mp4" 1` compares three one-second samples against a continuous audio decode. Silence can make the comparison inconclusive.
 
 ## Development checks
 

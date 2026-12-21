@@ -19,20 +19,49 @@ function parse(value: string) {
   )
 }
 
-export function ranges(rows: Row[], duration: number | null) {
+export type FieldIssue = { row: number; field: keyof Row; message: string }
+
+export function checkRanges(rows: Row[], duration: number | null) {
   const ids = new Set<string>()
-  return rows.map(({ id, start, end }, i) => {
+  const issues: FieldIssue[] = []
+  const cuts = rows.map(({ id, start, end }, i) => {
     const startMs = parse(start),
       endMs = parse(end)
-    if (!/^[a-zA-Z0-9][\w.-]*$/.test(id) || ids.has(id))
-      throw Error('Use a unique ID for range ' + (i + 1) + '.')
+    if (!/^[a-zA-Z0-9][\w.-]*$/.test(id))
+      issues.push({
+        row: i,
+        field: 'id',
+        message:
+          'Start the ID with a letter or digit. Use letters, digits, periods, underscores or hyphens.',
+      })
+    else if (ids.has(id))
+      issues.push({ row: i, field: 'id', message: 'This clip ID is already in use.' })
     ids.add(id)
-    if (![startMs, endMs].every(Number.isSafeInteger))
-      throw Error('Enter both times as HH:MM:SS or MM:SS, optionally with milliseconds.')
-    if (startMs >= endMs) throw Error(id + ' must end after it starts.')
-    if (duration && startMs >= duration) throw Error(id + ' starts outside this recording.')
+    if (!Number.isSafeInteger(startMs))
+      issues.push({
+        row: i,
+        field: 'start',
+        message: 'Enter a start time such as 01:30 or 00:01:30.500.',
+      })
+    else if (duration && startMs >= duration)
+      issues.push({ row: i, field: 'start', message: 'Start before the end of the recording.' })
+    if (!Number.isSafeInteger(endMs))
+      issues.push({
+        row: i,
+        field: 'end',
+        message: 'Enter an end time such as 02:00 or 00:02:00.500.',
+      })
+    else if (startMs >= endMs)
+      issues.push({ row: i, field: 'end', message: 'End time must be later than the start.' })
     return { id, startMs, endMs }
   })
+  return { cuts: issues.length ? [] : cuts, issues }
+}
+
+export function ranges(rows: Row[], duration: number | null) {
+  const { cuts, issues } = checkRanges(rows, duration)
+  if (issues.length) throw Error('Range ' + (issues[0].row + 1) + '. ' + issues[0].message)
+  return cuts
 }
 
 export function importRows(text: string): Row[] {

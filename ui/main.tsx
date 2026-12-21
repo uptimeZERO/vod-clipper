@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useState, useRef } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWebview, type DragDropEvent } from '@tauri-apps/api/webview'
 import { createRoot } from 'react-dom/client'
@@ -17,10 +17,12 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { clock, importRows, ranges, type Row, type Range } from './ranges.ts'
+import { clock, importRows, checkRanges, type Row } from './ranges.ts'
 import './style.css'
+import { Speech, type Track } from './Speech.tsx'
 
 type Video = {
+  tracks: Track[]
   name: string
   width: number
   height: number
@@ -33,12 +35,28 @@ type Result = { out: string; count: number }
 
 function App() {
   const [video, setVideo] = useState<Video>()
+  const [selection, setSelection] = useState(0)
   const [rows, setRows] = useState<Row[]>([])
   const [folder, setFolder] = useState('')
   const [result, setResult] = useState<Result>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
   const [drag, setDrag] = useState(false)
+  const [editing, setEditing] = useState<number>()
+  const rangeFocus = useRef<string | null>(null)
+  const taskFocus = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    if (rangeFocus.current) {
+      document.getElementById(rangeFocus.current)?.focus()
+      rangeFocus.current = null
+    }
+  }, [rows])
+  useEffect(() => {
+    if (!busy && taskFocus.current) {
+      taskFocus.current.focus({ preventScroll: true })
+      taskFocus.current = null
+    }
+  }, [busy])
   const drop = useEffectEvent((event: DragDropEvent) => {
     setDrag(event.type === 'enter' || event.type === 'over')
     if (busy || event.type !== 'drop') return
@@ -65,6 +83,8 @@ function App() {
   }
   async function task(label: string, action: () => Promise<void>) {
     if (busy) return
+    if (document.activeElement instanceof HTMLButtonElement)
+      taskFocus.current = document.activeElement
     setBusy(label)
     setError('')
     try {
@@ -84,6 +104,7 @@ function App() {
         const next = await invoke<Video | string>('load', { file })
         if (typeof next === 'string') return edit(importRows(next))
         setVideo(next)
+        setSelection((i) => i + 1)
         setResult(undefined)
       },
     )
@@ -92,18 +113,13 @@ function App() {
     let n = rows.length + 1
     const id = () => 'c' + String(n).padStart(3, '0')
     while (rows.some((r) => r.id === id())) n++
+    rangeFocus.current = 'range-' + rows.length + '-start'
     edit([
       ...rows,
       { id: id(), start: '00:00:00', end: video?.durationMs ? clock(video.durationMs) : '' },
     ])
   }
-  let cuts: Range[] = [],
-    issue = ''
-  try {
-    cuts = ranges(rows, video?.durationMs ?? null)
-  } catch (e) {
-    issue = (e as Error).message
-  }
+  const { cuts, issues } = checkRanges(rows, video?.durationMs ?? null)
   const duration = rows.length
     ? cuts.reduce((sum, r) => sum + Math.min(r.endMs, video?.durationMs ?? Infinity) - r.startMs, 0)
     : video?.durationMs
@@ -125,7 +141,7 @@ function App() {
       <main>
         <h1>Build a timeline</h1>
         <p>Choose your footage and mark the moments you want to review in Resolve.</p>
-        <fieldset disabled={!!busy}>
+        <fieldset disabled={!!busy} aria-label="Timeline and transcription settings">
           <div className="workspace">
             <div className="left">
               <section>
@@ -159,6 +175,9 @@ function App() {
                   </p>
                 ))}
               </section>
+              {video && video.tracks.length > 0 && (
+                <Speech key={selection} tracks={video.tracks} task={task} />
+              )}
               <section>
                 <div className="line">
                   <h2>Clip ranges</h2>
@@ -174,45 +193,85 @@ function App() {
                   </p>
                 ) : (
                   <>
-                    <div className="row labels">
-                      <span>Clip ID</span>
-                      <span>Start</span>
-                      <span>End</span>
-                    </div>
-                    {rows.map((r, i) => (
-                      <div className="row" key={i}>
-                        {(['id', 'start', 'end'] as const).map((k) => (
-                          <input
-                            key={k}
-                            aria-label={k + ' ' + (i + 1)}
-                            value={r[k]}
-                            placeholder="00:00:00"
-                            onChange={(e) =>
-                              edit(
-                                rows.map((v, j) => (i === j ? { ...v, [k]: e.target.value } : v)),
-                              )
-                            }
-                          />
-                        ))}
-                        <button
-                          className="remove"
-                          aria-label={'Remove range ' + (i + 1)}
-                          onClick={() => edit(rows.filter((_, j) => i !== j))}
-                        >
-                          <Trash2 />
-                        </button>
-                      </div>
-                    ))}
-                    <p className="hint">
-                      HH:MM:SS.mmm · List in priority order. Timeline follows source order.
+                    <p className="hint" id="range-help">
+                      Use MM:SS or HH:MM:SS.mmm. List clips in priority order. The timeline follows
+                      source order.
                     </p>
+                    {rows.map((r, i) => {
+                      const visible = editing === i ? [] : issues.filter((issue) => issue.row === i)
+                      return (
+                        <fieldset className="range" key={i}>
+                          <legend>Range {i + 1}</legend>
+                          <div className="row">
+                            {(['id', 'start', 'end'] as const).map((k) => {
+                              const field = 'range-' + i + '-' + k
+                              const invalid = visible.some((v) => v.field === k)
+                              return (
+                                <label key={k} htmlFor={field}>
+                                  {{ id: 'Clip ID', start: 'Start', end: 'End' }[k]}
+                                  <input
+                                    id={field}
+                                    required
+                                    spellCheck={false}
+                                    autoComplete="off"
+                                    aria-invalid={invalid}
+                                    aria-describedby={
+                                      [
+                                        k === 'id' ? '' : 'range-help',
+                                        invalid ? field + '-error' : '',
+                                      ]
+                                        .join(' ')
+                                        .trim() || undefined
+                                    }
+                                    value={r[k]}
+                                    placeholder={k === 'id' ? 'c001' : '00:00:00'}
+                                    onBlur={() => setEditing(undefined)}
+                                    onChange={(e) => {
+                                      setEditing(i)
+                                      edit(
+                                        rows.map((v, j) =>
+                                          i === j ? { ...v, [k]: e.target.value } : v,
+                                        ),
+                                      )
+                                    }}
+                                  />
+                                </label>
+                              )
+                            })}
+                            <button
+                              className="remove"
+                              aria-label={'Remove range ' + (i + 1)}
+                              onClick={() => {
+                                rangeFocus.current =
+                                  rows.length === 1
+                                    ? 'add-range'
+                                    : 'range-' + Math.min(i, rows.length - 2) + '-id'
+                                edit(rows.filter((_, j) => i !== j))
+                              }}
+                            >
+                              <Trash2 />
+                            </button>
+                          </div>
+                          <div aria-live="polite">
+                            {visible.map((v) => (
+                              <p
+                                key={v.field}
+                                id={'range-' + i + '-' + v.field + '-error'}
+                                className="warning"
+                              >
+                                {v.message}
+                              </p>
+                            ))}
+                          </div>
+                        </fieldset>
+                      )
+                    })}
                   </>
                 )}
-                <button className="secondary" onClick={add}>
+                <button id="add-range" className="secondary" onClick={add}>
                   <Plus />
                   Add range
                 </button>
-                {issue && <p className="warning">{issue}</p>}
                 {clipped && (
                   <p className="warning">Ranges beyond the recording will end at its last frame.</p>
                 )}
@@ -255,7 +314,7 @@ function App() {
                       })
                     }
                   >
-                    Change
+                    Change<span className="sr-only"> output folder</span>
                   </button>
                 </div>
                 <div className="path" title={folder}>
@@ -264,7 +323,7 @@ function App() {
                 </div>
                 <button
                   className="primary"
-                  disabled={!video || !!issue}
+                  disabled={!video || issues.length > 0}
                   onClick={() =>
                     task('Checking frames and exporting', async () => {
                       setResult(undefined)
@@ -281,9 +340,9 @@ function App() {
                   Creates a new folder with XML, cut lists and source metadata. Your VOD stays in
                   place.
                 </p>
-                <div aria-live="polite">
+                <div>
                   {busy && (
-                    <p className="status">
+                    <p className="status" role="status">
                       <LoaderCircle />
                       {busy}…
                     </p>
@@ -298,7 +357,7 @@ function App() {
                   )}
                   {result && (
                     <div className="success">
-                      <h3>
+                      <h3 role="status">
                         <CheckCircle2 />
                         Timeline exported
                       </h3>

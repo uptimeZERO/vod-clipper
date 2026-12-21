@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 use std::{
     fs,
-    io::Write,
+    io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::Mutex,
@@ -19,6 +19,9 @@ struct Session {
     source: Option<PathBuf>,
     directory: Option<PathBuf>,
     output: Option<PathBuf>,
+    speech: Option<std::process::ChildStdin>,
+    running: bool,
+    transcript: Option<PathBuf>,
 }
 type Shared = Mutex<Session>;
 
@@ -150,18 +153,96 @@ async fn export(state: State<'_, Shared>, ranges: Option<Value>) -> Result<Value
 }
 
 #[tauri::command]
-fn open(state: State<'_, Shared>) -> Result<(), String> {
-    let path = state
-        .lock()
-        .unwrap()
-        .output
-        .clone()
-        .ok_or("Export a timeline first.")?;
+fn open(state: State<'_, Shared>, speech: Option<bool>) -> Result<(), String> {
+    let session = state.lock().unwrap();
+    let path = if speech == Some(true) {
+        &session.transcript
+    } else {
+        &session.output
+    };
+    let path = path.as_ref().ok_or("No output available.")?;
     Command::new("explorer.exe")
         .arg(path)
         .spawn()
         .map_err(|e| e.to_string())?;
     Ok(())
+}
+
+#[tauri::command]
+fn cancel(state: State<'_, Shared>) {
+    // EOF also cancels the job if the desktop window is closed.
+    state.lock().unwrap().speech.take();
+}
+
+#[tauri::command]
+async fn transcribe(
+    app: tauri::AppHandle,
+    stream: u32,
+    model: String,
+    cpu: bool,
+    sample: bool,
+    progress: tauri::ipc::Channel<Value>,
+) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Shared>();
+        let mut session = state.lock().unwrap();
+        if session.running {
+            return Err("A transcription is already running.".to_string());
+        }
+        let source = session.source.as_ref().ok_or("Choose a recording.")?;
+        let directory = session
+            .directory
+            .clone()
+            .unwrap_or_else(|| root().join("jobs"));
+        let request = json!({
+            "file":source, "directory":directory, "stream":stream,
+            "model":model, "cpu":cpu, "sample":sample
+        });
+        let mut cmd = Command::new("node");
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x08000000);
+        }
+        let mut child = cmd
+            .current_dir(root())
+            .arg("src/speech.ts")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        let mut input = child.stdin.take().unwrap();
+        writeln!(input, "{request}").map_err(|e| e.to_string())?;
+        session.speech = Some(input);
+        session.running = true;
+        drop(session);
+        let mut result = Err("Speech process ended unexpectedly.".to_string());
+        let lines = BufReader::new(child.stdout.take().unwrap()).lines();
+        for line in lines.map_while(Result::ok) {
+            let Ok(message) = serde_json::from_str::<Value>(&line) else {
+                continue;
+            };
+            if let Some(status) = message.get("progress") {
+                let _ = progress.send(status.clone());
+            }
+            if let Some(error) = message["error"].as_str() {
+                result = Err(error.into());
+            }
+            if let Some(data) = message.get("result") {
+                result = Ok(data.clone());
+            }
+        }
+        let _ = child.wait();
+        let mut session = state.lock().unwrap();
+        session.speech = None;
+        session.running = false;
+        if let Ok(data) = &result {
+            session.transcript = data["out"].as_str().map(PathBuf::from);
+        }
+        result
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 fn main() {
@@ -177,7 +258,9 @@ fn main() {
                 };
             }
         })
-        .invoke_handler(tauri::generate_handler![choose, load, folder, export, open])
+        .invoke_handler(tauri::generate_handler![
+            choose, load, folder, export, open, transcribe, cancel
+        ])
         .run(tauri::generate_context!())
         .expect("Failed to start VOD Clipper");
 }

@@ -6,10 +6,11 @@ import { rate, timecodeFrames } from './timing.ts'
 type Stream = {
   index: number
   codec_type: string
+  codec_name: string
   start_time?: string
   start_pts?: number
   duration?: string
-  tags?: { timecode?: string }
+  tags?: { timecode?: string; title?: string; handler_name?: string; language?: string }
   width: number
   height: number
   avg_frame_rate: string
@@ -34,9 +35,10 @@ function read(path: string, ...args: string[]) {
 
 export function inspect(file: string) {
   const path = resolve(file)
-  const metadata: { streams: Stream[]; format: { tags?: { timecode?: string } } } = JSON.parse(
-    read(path, '-show_streams', '-show_format', '-of', 'json'),
-  )
+  const metadata: {
+    streams: Stream[]
+    format: { start_time?: string; duration?: string; tags?: { timecode?: string } }
+  } = JSON.parse(read(path, '-show_streams', '-show_format', '-of', 'json'))
   return { path, ...metadata }
 }
 

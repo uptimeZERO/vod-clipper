@@ -1,14 +1,15 @@
 param([switch]$CpuOnly)
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/sha256.ps1"
 Set-Location (Join-Path $PSScriptRoot '..')
 $base = Join-Path (Get-Location) '.local'
 New-Item -ItemType Directory -Force -Path $base | Out-Null
 
 function Install-Archive($url, $sha, $destination, $strip) {
     $zip = Join-Path $base ($url.Split('/')[-1])
-    if (!(Test-Path -LiteralPath $zip) -or (Get-FileHash $zip).Hash -ne $sha) {
+    if (!(Test-Path -LiteralPath $zip) -or (Get-ReleaseSha256 $zip) -ne $sha) {
         curl.exe -fL --retry 2 --silent --show-error $url -o $zip
-        if ($LASTEXITCODE -ne 0 -or (Get-FileHash $zip).Hash -ne $sha) { throw "Download or checksum failed for $url" }
+        if ($LASTEXITCODE -ne 0 -or (Get-ReleaseSha256 $zip) -ne $sha) { throw "Download or checksum failed for $url" }
     }
     New-Item -ItemType Directory -Force -Path $destination | Out-Null
     tar.exe -xf $zip -C $destination --strip-components $strip

@@ -16,7 +16,7 @@ Transcription and timeline export work locally without an API key. Optional onli
 
 [Set up the Windows app](#windows-setup) once. Then try a short clip you already know.
 
-1. Open **VOD Clipper** from Start. If running from source, double-click **VOD Clipper.cmd** and leave the launcher window open.
+1. Open **VOD Clipper.exe** in the extracted folder. If running from source, double-click **VOD Clipper.cmd** and leave the launcher window open.
 2. Drag your video onto **Source recording** or click **Browse files**.
 3. Click **Add range**. For a recording over a minute long, try `00:30` to `01:00`.
 4. Click **Export timeline**, then **Open folder**.
@@ -34,11 +34,13 @@ You should see a 30-second clip. Try dragging its left edge back a few seconds t
 
 ## Windows setup
 
-### Install from a release
+### Download a release
 
-When a [Windows release](../../releases) is available, download **one** setup file from its Assets section. Choose **cpu-setup.exe** for the smaller download or **nvidia-setup.exe** for NVIDIA acceleration with CPU fallback. Run the installer and open **VOD Clipper** from Start.
+Under Assets on the [releases page](../../releases), choose **cpu-unsigned.zip** for the smaller download or **nvidia-unsigned.zip** for NVIDIA acceleration with CPU fallback. Choose **Extract All** and open **VOD Clipper.exe**. Keep the runtime folder beside it. Windows may warn about the unsigned app.
 
-Keep an internet connection for first use. The app downloads the media tools and your chosen speech model as needed. Installed settings, models and default jobs live under `%LOCALAPPDATA%\VOD Clipper Data`. You can skip the source setup below.
+If missing, install [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) and the [Visual C++ x64 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) from Microsoft.
+
+Keep an internet connection for first use. The app downloads the media tools and your chosen speech model as needed. App settings, models and default jobs live under `%LOCALAPPDATA%\VOD Clipper Data`. You can skip the source setup below.
 
 ### Run from source
 
@@ -222,7 +224,7 @@ The NVIDIA option queries `nvidia-smi` for the compute capabilities of installed
 
 ## Development checks
 
-See [Releasing VOD Clipper](RELEASING.md) for installer builds and GitHub drafts.
+See [Releasing VOD Clipper](RELEASING.md) for Windows builds and GitHub drafts.
 
 For development, `npm.cmd start` builds and launches the desktop app. `npm.cmd run build` type-checks and builds the UI. `npm.cmd run test:desktop` builds the UI and tests the Tauri host's connection to the Node.js exporter with temporary media. Timeline export from PowerShell needs only Node.js and npm.
 
@@ -235,6 +237,10 @@ Run `npm.cmd ci` after cloning. The npm prepare script installs Husky's local Gi
 | `npm.cmd run format:check`    | Check formatting without rewriting files  |
 | `npm.cmd run precommit:check` | Run all checks without committing         |
 | `npm.cmd run prepare`         | Reinstall the hook if needed              |
+
+## Licence
+
+VOD Clipper's original code is licensed under the [MIT licence](LICENSE). Third-party components retain their own licences. See the [distribution review](DISTRIBUTION.md) before sharing binaries.
 
 ## Resolve checklist
 

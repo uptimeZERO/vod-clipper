@@ -14,6 +14,10 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: windows-2022
     timeout-minutes: 180
+    defaults:
+      run:
+        # Match the Windows PowerShell used by the native setup scripts.
+        shell: powershell
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -25,16 +29,18 @@ jobs:
       - run: npm ci
       - run: npm run precommit:check
       - run: npm run setup:cpu
-      - run: npm run installer
+      - run: npm run package:windows
       - name: Build multi-GPU worker
         env:
           CMAKE_CUDA_ARCHITECTURES: '75;80;86;89;90;100;120'
         run: npm run setup:speech
-      - run: npm run installer:nvidia
+      - run: npm run package:windows:nvidia
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: windows-installers
-          path: dist-release/*
+          name: windows-archives
+          path: |
+            dist-release/*-unsigned.zip
+            dist-release/*-unsigned.zip.sha256
           if-no-files-found: error
 
   draft:
@@ -48,7 +54,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: windows-installers
+          name: windows-archives
           path: dist-release
       - name: Verify artifacts and create an unpublished release
         env:
@@ -66,7 +72,7 @@ jobs:
           cd dist-release
           files=()
           for variant in cpu nvidia; do
-            file="VOD-Clipper-$version-windows-x64-$variant-setup.exe"
+            file="VOD-Clipper-$version-windows-x64-$variant-unsigned.zip"
             sha256sum --check "$file.sha256"
             files+=("$file" "$file.sha256")
           done
